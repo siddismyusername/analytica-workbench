@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     app_name: str = "Analytica Workbench API"
     environment: Literal["development", "test", "production"] = "development"
-    cors_allowed_origins: str = "http://localhost:3000"
+    cors_allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     duckdb_threads: int = Field(default=1, ge=1, le=64)
     database_url: str = "sqlite+pysqlite:///./analytica.db"
     artifact_store_backend: Literal["local", "vercel_blob"] = "local"

@@ -45,14 +45,22 @@
 
 .toolButton {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
   width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 62px;
+  align-content: center;
+  justify-content: stretch;
+  justify-items: start;
   padding: 11px 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
   text-align: left;
+  white-space: normal;
   cursor: pointer;
   transition: background-color var(--motion-standard) var(--ease-standard), border-color var(--motion-standard) var(--ease-standard), transform var(--motion-standard) var(--ease-standard);
 }
@@ -60,6 +68,11 @@
 .toolButton span {
   color: var(--muted);
   font-size: 11px;
+  line-height: 1.4;
+}
+
+.toolButton strong {
+  line-height: 1.2;
 }
 
 .toolButton:hover,
@@ -125,7 +138,6 @@
   min-height: 38px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: transparent;
   color: var(--text);
   cursor: pointer;
   transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard), filter var(--motion-fast) var(--ease-standard);
@@ -135,7 +147,6 @@
 .historyButton:hover:not(:disabled),
 .versionButton:hover:not(:disabled) {
   border-color: var(--border-strong);
-  background: var(--content-subtle);
 }
 
 .actions button:active:not(:disabled),

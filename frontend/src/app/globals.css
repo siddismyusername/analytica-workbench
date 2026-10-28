@@ -114,11 +114,7 @@ button:disabled {
   gap: 5px;
 }
 
-.nav-item,
-.toolbar button,
-.preview-pagination button,
-.selected-file-row button,
-.error-banner button {
+.nav-item {
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -128,7 +124,10 @@ button:disabled {
 .nav-item {
   display: grid;
   grid-template-columns: 28px 1fr;
+  width: 100%;
+  min-width: 0;
   align-items: center;
+  justify-content: stretch;
   text-align: left;
   gap: 2px;
   padding: 9px 10px;
@@ -177,6 +176,7 @@ button:disabled {
 }
 
 .toolbar {
+  width: 100%;
   min-height: 68px;
   display: flex;
   align-items: center;
@@ -225,14 +225,6 @@ button:disabled {
   padding: 8px 11px;
   color: var(--muted-strong);
   font-size: 12px;
-}
-
-.toolbar button:hover,
-.preview-pagination button:hover:not(:disabled),
-.selected-file-row button:hover:not(:disabled),
-.error-banner button:hover {
-  background: rgba(127, 127, 127, 0.10);
-  color: var(--text);
 }
 
 .primary-action,

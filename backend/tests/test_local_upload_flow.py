@@ -36,6 +36,7 @@ def test_local_http_upload_ingestion_and_preview(tmp_path: Path, monkeypatch) ->
     monkeypatch.setenv("ARTIFACT_STORE_BACKEND", "local")
     monkeypatch.setenv("LOCAL_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
     monkeypatch.setenv("QUEUE_PROVIDER", "inline")
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
     _clear_runtime()
 
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
@@ -46,6 +47,17 @@ def test_local_http_upload_ingestion_and_preview(tmp_path: Path, monkeypatch) ->
         with TestClient(create_app()) as client:
             upload_id = uuid4()
             pathname = f"raw/{upload_id}/sample.csv"
+            for origin in ("http://localhost:3000", "http://127.0.0.1:3000"):
+                preflight = client.options(
+                    f"/api/v1/datasets/uploads/local/{upload_id}/sample.csv",
+                    headers={
+                        "Origin": origin,
+                        "Access-Control-Request-Method": "PUT",
+                        "Access-Control-Request-Headers": "content-type",
+                    },
+                )
+                assert preflight.status_code == 200
+                assert preflight.headers["access-control-allow-origin"] == origin
             upload = client.put(
                 f"/api/v1/datasets/uploads/local/{upload_id}/sample.csv",
                 content=b"name,age\nAda,36\nGrace,40\n",
