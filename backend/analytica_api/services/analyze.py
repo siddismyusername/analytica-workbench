@@ -14,8 +14,10 @@ import numpy as np
 from scipy import stats
 
 from analytica_api.domain.datasets import DatasetColumn, DatasetSchema
+from analytica_api.execution.duckdb_engine import quote_identifier
 from analytica_api.services.control_plane import ControlPlaneService
-from analytica_api.storage.contracts import ArtifactStore, StorageObjectRef
+from analytica_api.storage.contracts import ArtifactStore
+from analytica_api.storage.refs import object_ref
 
 _NUMERIC_TYPES = {"integer", "float"}
 _CATEGORY_TYPES = {"boolean", "string", "categorical"}
@@ -144,10 +146,6 @@ class AnalysisResult:
 
 class AnalyzeValidationError(ValueError):
     pass
-
-
-def _quote(value: str) -> str:
-    return '"' + value.replace('"', '""') + '"'
 
 
 def _finite(value: Any) -> float | None:
@@ -349,15 +347,9 @@ class DatasetAnalyzeService:
             version_id,
             "canonical_dataset",
         )
-        reference = StorageObjectRef(
-            key=artifact.storage_key,
-            byte_size=artifact.byte_size,
-            content_type=artifact.content_type,
-            checksum_sha256=artifact.checksum_sha256,
-        )
         with TemporaryDirectory(prefix="analytica-analyze-") as directory:
             path = self.artifact_store.materialize(
-                reference,
+                object_ref(artifact),
                 Path(directory) / "dataset.parquet",
             )
             connection = duckdb.connect(database=":memory:")
@@ -413,7 +405,7 @@ class DatasetAnalyzeService:
                     raise AnalyzeValidationError("choose a numeric outcome and group column")
                 outcome = self._numeric(schema, outcome_column_id)
                 group = self._categorical(schema, group_column_id)
-                group_identifier = _quote(group.physical_name)
+                group_identifier = quote_identifier(group.physical_name)
                 count = int(
                     connection.execute(
                         f"SELECT COUNT(DISTINCT {group_identifier}) FROM read_parquet(?) "
@@ -636,8 +628,8 @@ class DatasetAnalyzeService:
         outcome: DatasetColumn,
         group: DatasetColumn,
     ) -> list[tuple[str, np.ndarray]]:
-        outcome_identifier = _quote(outcome.physical_name)
-        group_identifier = _quote(group.physical_name)
+        outcome_identifier = quote_identifier(outcome.physical_name)
+        group_identifier = quote_identifier(group.physical_name)
         rows = connection.execute(
             f"SELECT {group_identifier}, {outcome_identifier} FROM read_parquet(?) "
             f"WHERE {group_identifier} IS NOT NULL AND {outcome_identifier} IS NOT NULL "
@@ -928,8 +920,8 @@ class DatasetAnalyzeService:
         first: DatasetColumn,
         second: DatasetColumn,
     ) -> tuple[np.ndarray, np.ndarray]:
-        first_identifier = _quote(first.physical_name)
-        second_identifier = _quote(second.physical_name)
+        first_identifier = quote_identifier(first.physical_name)
+        second_identifier = quote_identifier(second.physical_name)
         rows = connection.execute(
             f"SELECT {first_identifier}, {second_identifier} FROM read_parquet(?) "
             f"WHERE {first_identifier} IS NOT NULL AND {second_identifier} IS NOT NULL",
@@ -1196,7 +1188,7 @@ class DatasetAnalyzeService:
     ) -> AnalysisResult:
         with self._connection(version_id) as (version, schema, connection, path):
             column = self._numeric(schema, x_column_id)
-            identifier = _quote(column.physical_name)
+            identifier = quote_identifier(column.physical_name)
             rows = connection.execute(
                 f"SELECT {identifier} FROM read_parquet(?) WHERE {identifier} IS NOT NULL",
                 [str(path)],
@@ -1258,8 +1250,8 @@ class DatasetAnalyzeService:
         with self._connection(version_id) as (version, schema, connection, path):
             first = self._categorical(schema, x_column_id)
             second = self._categorical(schema, y_column_id)
-            first_identifier = _quote(first.physical_name)
-            second_identifier = _quote(second.physical_name)
+            first_identifier = quote_identifier(first.physical_name)
+            second_identifier = quote_identifier(second.physical_name)
             rows = connection.execute(
                 f"SELECT {first_identifier}, {second_identifier}, COUNT(*) AS n "
                 "FROM read_parquet(?) "

@@ -9,26 +9,12 @@ from analytica_api.domain.control_plane import JobStatus
 from analytica_api.ingestion.engine import IngestionEngine
 from analytica_api.ingestion.models import SourceFormat
 from analytica_api.services.control_plane import ControlPlaneError, ControlPlaneService
-from analytica_api.storage.contracts import ArtifactStore, StorageError, StorageObjectRef
+from analytica_api.storage.contracts import ArtifactStore, StorageError
+from analytica_api.storage.refs import object_ref
 
 
 class IngestionWorkerError(RuntimeError):
     pass
-
-
-def _artifact_ref(
-    *,
-    key: str,
-    byte_size: int,
-    content_type: str,
-    checksum_sha256: str | None,
-) -> StorageObjectRef:
-    return StorageObjectRef(
-        key=key,
-        byte_size=byte_size,
-        content_type=content_type,
-        checksum_sha256=checksum_sha256,
-    )
 
 
 class IngestionWorker:
@@ -83,12 +69,7 @@ class IngestionWorker:
             typed_source_format: SourceFormat = source_format
 
             raw_artifact = self.control_plane.get_artifact_for_job_kind(job.id, "raw_upload")
-            raw_ref = _artifact_ref(
-                key=raw_artifact.storage_key,
-                byte_size=raw_artifact.byte_size,
-                content_type=raw_artifact.content_type,
-                checksum_sha256=raw_artifact.checksum_sha256,
-            )
+            raw_ref = object_ref(raw_artifact)
 
             with TemporaryDirectory(prefix="analytica-ingest-") as temp_dir:
                 work_dir = Path(temp_dir)

@@ -1,4 +1,4 @@
-import { backendBaseUrl, errorText } from "@/lib/dataset-upload";
+import { backendBaseUrl, errorText } from "@/lib/api-client";
 
 export type ProblemType = "regression" | "classification";
 export type Algorithm = "linear" | "decision_tree" | "random_forest";

@@ -5,27 +5,19 @@ from uuid import UUID
 import duckdb
 from pydantic import TypeAdapter
 
-from analytica_api.domain.control_plane import ArtifactRecord, JobStatus
+from analytica_api.domain.control_plane import JobStatus
 from analytica_api.domain.datasets import DatasetSchema, DatasetSource
 from analytica_api.execution.duckdb_engine import PipelineCompiler
 from analytica_api.operations.models import Operation, PipelineSpec
 from analytica_api.services.control_plane import ControlPlaneError, ControlPlaneService
-from analytica_api.storage.contracts import ArtifactStore, StorageError, StorageObjectRef
+from analytica_api.storage.contracts import ArtifactStore, StorageError
+from analytica_api.storage.refs import object_ref
 
 _OPERATION_ADAPTER = TypeAdapter(Operation)
 
 
 class TransformWorkerError(RuntimeError):
     pass
-
-
-def _artifact_ref(artifact: ArtifactRecord) -> StorageObjectRef:
-    return StorageObjectRef(
-        key=artifact.storage_key,
-        byte_size=artifact.byte_size,
-        content_type=artifact.content_type,
-        checksum_sha256=artifact.checksum_sha256,
-    )
 
 
 def _quoted_literal(value: str) -> str:
@@ -93,7 +85,7 @@ class TransformWorker:
             with TemporaryDirectory(prefix="analytica-transform-") as temp_dir:
                 work_dir = Path(temp_dir)
                 input_path = self.store.materialize(
-                    _artifact_ref(input_artifact), work_dir / "input.parquet"
+                    object_ref(input_artifact), work_dir / "input.parquet"
                 )
                 output_path = work_dir / "output.parquet"
                 compiled = compiler.compile(DatasetSource(uri=str(input_path)), pipeline)

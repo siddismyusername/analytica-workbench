@@ -17,7 +17,8 @@ from analytica_api.execution.duckdb_engine import PipelineCompiler
 from analytica_api.operations.models import Operation, PipelineSpec
 from analytica_api.queue.contracts import JobQueue
 from analytica_api.services.control_plane import ControlPlaneService
-from analytica_api.storage.contracts import ArtifactStore, StorageObjectRef
+from analytica_api.storage.contracts import ArtifactStore
+from analytica_api.storage.refs import object_ref
 
 _OPERATION_ADAPTER = TypeAdapter(Operation)
 
@@ -46,15 +47,6 @@ class TransformHistoryItem:
     output_version_number: int
     operation: dict[str, Any]
     created_at: str
-
-
-def _object_ref_from_artifact(artifact: Any) -> StorageObjectRef:
-    return StorageObjectRef(
-        key=artifact.storage_key,
-        byte_size=artifact.byte_size,
-        content_type=artifact.content_type,
-        checksum_sha256=artifact.checksum_sha256,
-    )
 
 
 def _idempotency_key(version_id: UUID, operation: Operation) -> str:
@@ -104,7 +96,7 @@ class DatasetTransformService:
 
         with TemporaryDirectory(prefix="analytica-transform-preview-") as directory:
             path = self.artifact_store.materialize(
-                _object_ref_from_artifact(artifact),
+                object_ref(artifact),
                 Path(directory) / "input.parquet",
             )
             source = DatasetSource(uri=str(path))

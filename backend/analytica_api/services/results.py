@@ -21,20 +21,12 @@ from analytica_api.domain.control_plane import (
 from analytica_api.domain.datasets import DatasetSchema
 from analytica_api.queue.contracts import JobQueue
 from analytica_api.services.control_plane import ControlPlaneService
-from analytica_api.storage.contracts import ArtifactStore, StorageError, StorageObjectRef
+from analytica_api.storage.contracts import ArtifactStore, StorageError
+from analytica_api.storage.refs import object_ref
 
 
 class ResultsValidationError(ValueError):
     pass
-
-
-def _ref(artifact: ArtifactRecord) -> StorageObjectRef:
-    return StorageObjectRef(
-        key=artifact.storage_key,
-        byte_size=artifact.byte_size,
-        content_type=artifact.content_type,
-        checksum_sha256=artifact.checksum_sha256,
-    )
 
 
 def _text(value: Any) -> str:
@@ -144,7 +136,7 @@ def chart_svg(payload: dict[str, Any]) -> str:
         cell_height = 280 / max(len(ys), 1)
         for item in data:
             value = item.get("value")
-            if not isinstance(value, (int, float)) or not math.isfinite(value):
+            if not isinstance(value, int | float) or not math.isfinite(value):
                 continue
             intensity = min(1, abs(float(value)))
             fill = f"rgb({int(240 - 150 * intensity)},{int(244 - 115 * intensity)},255)"
@@ -313,7 +305,9 @@ class ResultsService:
                 continue
             artifact = self.control_plane.get_artifact_for_job_kind(job.id, "model_evaluation")
             with TemporaryDirectory(prefix="analytica-model-backfill-") as directory:
-                path = self.store.materialize(_ref(artifact), Path(directory) / "evaluation.json")
+                path = self.store.materialize(
+                    object_ref(artifact), Path(directory) / "evaluation.json"
+                )
                 evaluation = json.loads(path.read_text(encoding="utf-8"))
             configuration = job.operation_payload["configuration"]
             self.control_plane.save_result(
@@ -409,7 +403,7 @@ class ExportWorker:
                     source = self.control_plane.get_artifact_for_version_kind(
                         version.id, "canonical_dataset"
                     )
-                    path = self.store.materialize(_ref(source), root / "dataset.parquet")
+                    path = self.store.materialize(object_ref(source), root / "dataset.parquet")
                     output = root / "dataset.csv"
                     schema = DatasetSchema.model_validate(version.schema_snapshot)
                     select_columns = ", ".join(

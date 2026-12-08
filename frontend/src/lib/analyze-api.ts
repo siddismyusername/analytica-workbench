@@ -1,4 +1,4 @@
-import { backendBaseUrl, errorText } from "@/lib/dataset-upload";
+import { backendBaseUrl, errorText } from "@/lib/api-client";
 import type { ExploreChartType, VisualizationResult } from "@/lib/explore-api";
 
 export type AnalysisGoal =

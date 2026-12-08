@@ -6,8 +6,10 @@ from uuid import UUID
 import duckdb
 
 from analytica_api.domain.datasets import DatasetSchema
+from analytica_api.execution.duckdb_engine import quote_identifier
 from analytica_api.services.control_plane import ControlPlaneService
-from analytica_api.storage.contracts import ArtifactStore, StorageObjectRef
+from analytica_api.storage.contracts import ArtifactStore
+from analytica_api.storage.refs import object_ref
 
 
 @dataclass(frozen=True)
@@ -47,10 +49,6 @@ class DatasetProfile:
     warnings: tuple[ProfileWarning, ...]
 
 
-def _quoted_identifier(value: str) -> str:
-    return f'"{value.replace(chr(34), chr(34) * 2)}"'
-
-
 def _percentage(numerator: int, denominator: int) -> float:
     if denominator == 0:
         return 0.0
@@ -76,16 +74,9 @@ class DatasetProfileService:
             version_id, "canonical_dataset"
         )
         schema = DatasetSchema.model_validate(version.schema_snapshot)
-        object_ref = StorageObjectRef(
-            key=artifact.storage_key,
-            byte_size=artifact.byte_size,
-            content_type=artifact.content_type,
-            checksum_sha256=artifact.checksum_sha256,
-        )
-
         with TemporaryDirectory(prefix="analytica-profile-") as directory:
             path = self.artifact_store.materialize(
-                object_ref, Path(directory) / "dataset.parquet"
+                object_ref(artifact), Path(directory) / "dataset.parquet"
             )
             connection = duckdb.connect(database=":memory:")
             try:
@@ -127,7 +118,7 @@ class DatasetProfileService:
     ) -> tuple[int, tuple[ColumnProfile, ...]]:
         expressions = ["COUNT(*) AS _row_count"]
         for index, column in enumerate(schema.columns):
-            identifier = _quoted_identifier(column.physical_name)
+            identifier = quote_identifier(column.physical_name)
             expressions.extend(
                 [
                     f"COUNT(*) - COUNT({identifier}) AS _null_{index}",
@@ -166,7 +157,7 @@ class DatasetProfileService:
         schema: DatasetSchema,
     ) -> int:
         identifiers = ", ".join(
-            _quoted_identifier(column.physical_name) for column in schema.columns
+            quote_identifier(column.physical_name) for column in schema.columns
         )
         query = (
             "SELECT COALESCE(SUM(_row_count - 1), 0) FROM ("

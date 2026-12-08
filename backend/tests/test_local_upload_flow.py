@@ -1,10 +1,10 @@
 from pathlib import Path
 from uuid import uuid4
 
-from alembic.config import Config
 from fastapi.testclient import TestClient
 
 from alembic import command
+from alembic.config import Config
 from analytica_api import runtime
 from analytica_api.config import get_settings
 from analytica_api.main import create_app

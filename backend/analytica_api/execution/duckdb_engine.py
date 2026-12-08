@@ -29,6 +29,8 @@ class CompiledQuery:
 
 
 def quote_identifier(identifier: str) -> str:
+    """Quote a server-owned DuckDB identifier."""
+
     return '"' + identifier.replace('"', '""') + '"'
 
 
@@ -84,7 +86,7 @@ class PipelineCompiler:
         active: list[str],
         names: dict[str, str],
     ) -> None:
-        if isinstance(operation, (FilterOperation, FillNullOperation, CastColumnOperation)):
+        if isinstance(operation, FilterOperation | FillNullOperation | CastColumnOperation):
             self._require_active(operation.column_id, active)
         elif isinstance(operation, RenameColumnOperation):
             self._require_active(operation.column_id, active)

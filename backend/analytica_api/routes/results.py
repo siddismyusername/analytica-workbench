@@ -15,7 +15,8 @@ from analytica_api.domain.control_plane import ArtifactRecord, JobRecord, SavedR
 from analytica_api.runtime import get_artifact_store, get_control_plane, get_results_service
 from analytica_api.services.control_plane import ControlPlaneError
 from analytica_api.services.results import ResultsValidationError
-from analytica_api.storage.contracts import StorageError, StorageObjectRef
+from analytica_api.storage.contracts import StorageError
+from analytica_api.storage.refs import object_ref
 
 router = APIRouter(tags=["results"])
 
@@ -143,15 +144,7 @@ def download_artifact(artifact_id: UUID) -> FileResponse:
     temp = TemporaryDirectory(prefix="analytica-download-")
     path = Path(temp.name) / filenames[artifact.kind]
     try:
-        get_artifact_store().materialize(
-            StorageObjectRef(
-                key=artifact.storage_key,
-                byte_size=artifact.byte_size,
-                content_type=artifact.content_type,
-                checksum_sha256=artifact.checksum_sha256,
-            ),
-            path,
-        )
+        get_artifact_store().materialize(object_ref(artifact), path)
     except StorageError as exc:
         temp.cleanup()
         raise HTTPException(503, str(exc)) from exc

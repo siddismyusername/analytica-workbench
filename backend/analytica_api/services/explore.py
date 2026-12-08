@@ -15,8 +15,10 @@ import numpy as np
 from scipy import stats
 
 from analytica_api.domain.datasets import DatasetColumn, DatasetSchema
+from analytica_api.execution.duckdb_engine import quote_identifier
 from analytica_api.services.control_plane import ControlPlaneService
-from analytica_api.storage.contracts import ArtifactStore, StorageObjectRef
+from analytica_api.storage.contracts import ArtifactStore
+from analytica_api.storage.refs import object_ref
 
 _NUMERIC_TYPES = {"integer", "float"}
 _TEMPORAL_TYPES = {"date", "datetime"}
@@ -95,12 +97,8 @@ class VisualizationResult:
     metadata: dict[str, Any]
 
 
-def _quote(value: str) -> str:
-    return '"' + value.replace('"', '""') + '"'
-
-
 def _json_value(value: Any) -> Any:
-    if isinstance(value, (datetime, date)):
+    if isinstance(value, datetime | date):
         return value.isoformat()
     if isinstance(value, np.generic):
         value = value.item()
@@ -146,15 +144,9 @@ class DatasetExploreService:
         tuple[Any, DatasetSchema, duckdb.DuckDBPyConnection, Path]
     ]:
         version, schema, artifact = self._context(version_id)
-        object_ref = StorageObjectRef(
-            key=artifact.storage_key,
-            byte_size=artifact.byte_size,
-            content_type=artifact.content_type,
-            checksum_sha256=artifact.checksum_sha256,
-        )
         with TemporaryDirectory(prefix="analytica-explore-") as directory:
             path = self.artifact_store.materialize(
-                object_ref,
+                object_ref(artifact),
                 Path(directory) / "dataset.parquet",
             )
             connection = duckdb.connect(database=":memory:")
@@ -184,7 +176,7 @@ class DatasetExploreService:
     def describe(self, version_id: UUID, column_id: str) -> DescriptiveResult:
         with self._connection(version_id) as (version, schema, connection, path):
             column = self._column(schema, column_id)
-            identifier = _quote(column.physical_name)
+            identifier = quote_identifier(column.physical_name)
             numeric = column.data_type in _NUMERIC_TYPES
             temporal = column.data_type in _TEMPORAL_TYPES
             metrics = [
@@ -257,7 +249,7 @@ class DatasetExploreService:
             )
         with self._connection(version_id) as (version, schema, connection, path):
             column = self._column(schema, column_id)
-            identifier = _quote(column.physical_name)
+            identifier = quote_identifier(column.physical_name)
             count_row = connection.execute(
                 "SELECT COUNT(*) FROM read_parquet(?)",
                 [str(path)],
@@ -317,8 +309,8 @@ class DatasetExploreService:
                 for column_index in range(row_index, len(columns)):
                     right = columns[column_index]
                     expressions.append(
-                        f"CORR({_quote(left.physical_name)}, "
-                        f"{_quote(right.physical_name)})"
+                        f"CORR({quote_identifier(left.physical_name)}, "
+                        f"{quote_identifier(right.physical_name)})"
                     )
                     pairs.append((row_index, column_index))
             values = connection.execute(
@@ -373,8 +365,8 @@ class DatasetExploreService:
                 or column_column.data_type not in _CATEGORICAL_TYPES
             ):
                 raise ExploreValidationError("crosstab requires categorical columns")
-            row_identifier = _quote(row_column.physical_name)
-            column_identifier = _quote(column_column.physical_name)
+            row_identifier = quote_identifier(row_column.physical_name)
+            column_identifier = quote_identifier(column_column.physical_name)
             row_results = [
                 item[0]
                 for item in connection.execute(
@@ -506,7 +498,7 @@ class DatasetExploreService:
     ) -> VisualizationResult:
         with self._connection(version_id) as (version, schema, connection, path):
             column = self._numeric_column(schema, column_id)
-            identifier = _quote(column.physical_name)
+            identifier = quote_identifier(column.physical_name)
             bounds = connection.execute(
                 f"SELECT MIN({identifier}), MAX({identifier}), "
                 f"COUNT({identifier}) FROM read_parquet(?)",
@@ -592,8 +584,8 @@ class DatasetExploreService:
                 raise ExploreValidationError(
                     "line chart x column must be numeric or temporal"
                 )
-            x_identifier = _quote(x_column.physical_name)
-            y_identifier = _quote(y_column.physical_name)
+            x_identifier = quote_identifier(x_column.physical_name)
+            y_identifier = quote_identifier(y_column.physical_name)
             rows = connection.execute(
                 f"SELECT {x_identifier}, AVG({y_identifier}) AS value "
                 "FROM read_parquet(?) "
@@ -624,8 +616,8 @@ class DatasetExploreService:
         with self._connection(version_id) as (version, schema, connection, path):
             x_column = self._numeric_column(schema, x_column_id)
             y_column = self._numeric_column(schema, y_column_id)
-            x_identifier = _quote(x_column.physical_name)
-            y_identifier = _quote(y_column.physical_name)
+            x_identifier = quote_identifier(x_column.physical_name)
+            y_identifier = quote_identifier(y_column.physical_name)
             rows = connection.execute(
                 "WITH filtered AS ("
                 f"SELECT {x_identifier}, {y_identifier} FROM read_parquet(?) "
@@ -654,7 +646,7 @@ class DatasetExploreService:
     ) -> VisualizationResult:
         with self._connection(version_id) as (version, schema, connection, path):
             numeric = self._numeric_column(schema, numeric_column_id)
-            numeric_identifier = _quote(numeric.physical_name)
+            numeric_identifier = quote_identifier(numeric.physical_name)
             if group_column_id is None:
                 rows = connection.execute(
                     f"SELECT MIN({numeric_identifier}), "
@@ -676,7 +668,7 @@ class DatasetExploreService:
                 title = f"Box plot of {numeric.display_name}"
             else:
                 group = self._column(schema, group_column_id)
-                group_identifier = _quote(group.physical_name)
+                group_identifier = quote_identifier(group.physical_name)
                 rows = connection.execute(
                     f"SELECT {group_identifier}, MIN({numeric_identifier}), "
                     f"QUANTILE_CONT({numeric_identifier}, 0.25), "
@@ -717,7 +709,7 @@ class DatasetExploreService:
     ) -> VisualizationResult:
         with self._connection(version_id) as (version, schema, connection, path):
             column = self._numeric_column(schema, column_id)
-            identifier = _quote(column.physical_name)
+            identifier = quote_identifier(column.physical_name)
             rows = connection.execute(
                 "WITH filtered AS ("
                 f"SELECT {identifier} FROM read_parquet(?) "

@@ -1,4 +1,4 @@
-import { backendBaseUrl, errorText } from "@/lib/dataset-upload";
+import { backendBaseUrl, errorText } from "@/lib/api-client";
 
 export type Scalar = string | number | boolean;
 

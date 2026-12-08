@@ -7,7 +7,8 @@ from uuid import UUID
 import duckdb
 
 from analytica_api.services.control_plane import ControlPlaneService
-from analytica_api.storage.contracts import ArtifactStore, StorageObjectRef
+from analytica_api.storage.contracts import ArtifactStore
+from analytica_api.storage.refs import object_ref
 
 
 @dataclass(frozen=True)
@@ -38,15 +39,9 @@ class DatasetPreviewService:
         artifact = self.control_plane.get_artifact_for_version_kind(
             version_id, "canonical_dataset"
         )
-        object_ref = StorageObjectRef(
-            key=artifact.storage_key,
-            byte_size=artifact.byte_size,
-            content_type=artifact.content_type,
-            checksum_sha256=artifact.checksum_sha256,
-        )
         with TemporaryDirectory(prefix="analytica-preview-") as directory:
             path = self.artifact_store.materialize(
-                object_ref, Path(directory) / "dataset.parquet"
+                object_ref(artifact), Path(directory) / "dataset.parquet"
             )
             connection = duckdb.connect(database=":memory:")
             try:

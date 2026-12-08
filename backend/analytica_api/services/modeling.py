@@ -34,7 +34,6 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
 from analytica_api.domain.control_plane import (
-    ArtifactRecord,
     DatasetVersionState,
     JobRecord,
     JobStatus,
@@ -42,7 +41,8 @@ from analytica_api.domain.control_plane import (
 from analytica_api.domain.datasets import DatasetSchema
 from analytica_api.queue.contracts import JobQueue
 from analytica_api.services.control_plane import ControlPlaneError, ControlPlaneService
-from analytica_api.storage.contracts import ArtifactStore, StorageError, StorageObjectRef
+from analytica_api.storage.contracts import ArtifactStore, StorageError
+from analytica_api.storage.refs import object_ref
 
 Algorithm = Literal["linear", "decision_tree", "random_forest"]
 ProblemType = Literal["regression", "classification"]
@@ -72,15 +72,6 @@ class ModelRunConfig(BaseModel):
         if not self.algorithms or len(self.algorithms) != len(set(self.algorithms)):
             raise ValueError("select at least one unique candidate model")
         return self
-
-
-def _artifact_ref(artifact: ArtifactRecord) -> StorageObjectRef:
-    return StorageObjectRef(
-        key=artifact.storage_key,
-        byte_size=artifact.byte_size,
-        content_type=artifact.content_type,
-        checksum_sha256=artifact.checksum_sha256,
-    )
 
 
 def _validate_schema(config: ModelRunConfig, schema: DatasetSchema) -> None:
@@ -404,7 +395,7 @@ class DatasetModelService:
         artifact = self.control_plane.get_artifact_for_job_kind(job_id, "model_evaluation")
         with TemporaryDirectory(prefix="analytica-model-result-") as directory:
             path = self.store.materialize(
-                _artifact_ref(artifact), Path(directory) / "evaluation.json"
+                object_ref(artifact), Path(directory) / "evaluation.json"
             )
             return json.loads(path.read_text(encoding="utf-8"))
 
@@ -435,7 +426,7 @@ class ModelWorker:
             )
             with TemporaryDirectory(prefix="analytica-model-") as directory:
                 root = Path(directory)
-                path = self.store.materialize(_artifact_ref(artifact), root / "dataset.parquet")
+                path = self.store.materialize(object_ref(artifact), root / "dataset.parquet")
                 evaluation, best_pipeline = train(config, schema, path, version.id)
                 evaluation_path = root / "evaluation.json"
                 evaluation_path.write_text(
